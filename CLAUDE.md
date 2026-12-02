@@ -28,7 +28,7 @@ Rule of the event: **ship the real loop, mock on purpose, say which is which.** 
 | `npm run check` | typecheck + tests + production build. Run before every deploy |
 | `npx vercel deploy --prod` | ship to production (details: `.claude/skills/deploy`) |
 
-Production URL: **PROD_URL_PLACEHOLDER** · health check: `/api/health`
+Production URL: **https://hackathon-kit-ten.vercel.app** · health check: `/api/health`
 
 ## Repo map
 ```

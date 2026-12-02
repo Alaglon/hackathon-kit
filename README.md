@@ -8,14 +8,14 @@ There are **no product features here**, only:
 - a **mock data generator** for realistic Hungarian users and transactions (always labeled mock)
 - Claude Code **skills, agents and a `/kickoff` command** that turn the challenge into a plan and the plan into code
 
-Rules we work by are in [CLAUDE.md](CLAUDE.md). Live: **PROD_URL_PLACEHOLDER**
+Rules we work by are in [CLAUDE.md](CLAUDE.md). Live: **https://hackathon-kit-ten.vercel.app**
 
 ---
 
 ## Friday in 5 minutes
 
 ```bash
-git clone <repo-url> && cd hackathon-kit
+git clone https://github.com/Alaglon/hackathon-kit.git && cd hackathon-kit
 npm install                      # ~1 min
 cp .env.example .env.local       # then paste ANTHROPIC_API_KEY into .env.local
 npm run dev                      # http://localhost:3000 → click "Ask Claude" → you get an answer
