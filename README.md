@@ -1,36 +1,74 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Hackathon Kit: AI Builders Hackathon Budapest (personal finance)
 
-## Getting Started
+A prep repo that gets us from **challenge text → deployed working demo** as fast as possible.
+There are **no product features here**, only:
 
-First, run the development server:
+- a deployed **starter shell** (Next.js + Tailwind + Claude, one working LLM call end to end)
+- tested **finance helpers**: bank CSV parsing, categorization, subscription detection, HUF/EUR money handling, savings/loan/APR maths
+- a **mock data generator** for realistic Hungarian users and transactions (always labeled mock)
+- Claude Code **skills, agents and a `/kickoff` command** that turn the challenge into a plan and the plan into code
+
+Rules we work by are in [CLAUDE.md](CLAUDE.md). Live: **PROD_URL_PLACEHOLDER**
+
+---
+
+## Friday in 5 minutes
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone <repo-url> && cd hackathon-kit
+npm install                      # ~1 min
+cp .env.example .env.local       # then paste ANTHROPIC_API_KEY into .env.local
+npm run dev                      # http://localhost:3000 → click "Ask Claude" → you get an answer
+npm test                         # finance + mock tests should all pass
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then at the reveal (18:45):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```text
+claude
+> /kickoff <paste the full challenge text>
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+You get `PLAN.md` with 3 scoped ideas, a pick, the "real loop", a mocks list and an hour-by-hour plan. Confirm the pick, then work task by task (Claude uses the `builder` agent). Deploy the ugly real loop by ~22:00.
 
-## Learn More
+## Commands
 
-To learn more about Next.js, take a look at the following resources:
+| Command | What it does |
+|---|---|
+| `npm run dev` | Local dev server |
+| `npm test` | All tests (Vitest) |
+| `npm run mock` | Generate mock users and transactions → `mock-data/MOCK-*.json/csv` |
+| `npm run check` | Typecheck + tests + production build. Run before every deploy |
+| `npx vercel deploy --prod` | Deploy to production |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deploying (first time on a machine)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. `npx vercel login`
+2. `npx vercel link` → choose the existing `hackathon-kit` project
+3. `npx vercel env pull .env.local` → gets the API key and other env vars from Vercel, so you don't need to paste them
+4. `npm run check && npx vercel deploy --prod`
+5. Open `<prod-url>/api/health`. It should show `"anthropicKeySet": true`.
 
-## Deploy on Vercel
+New env var? `npx vercel env add NAME production`, then **redeploy** (env changes only apply to new deploys).
+Need a database? Vercel → project → Storage → Neon → then `npx vercel env pull .env.local`.
+Something broken? See [.claude/skills/deploy/SKILL.md](.claude/skills/deploy/SKILL.md) for the "when it breaks" checklist and rollback.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## What's where
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Path | |
+|---|---|
+| `app/` | Starter page + API routes (`/api/ask` = LLM call, `/api/health` = deploy check) |
+| `lib/llm.ts` | `askClaude`, `askClaudeJson` (structured output), guardrail system prompt, disclaimer |
+| `lib/finance/` | money, CSV, categorize, recurring, math (+ tests) |
+| `lib/mock/` | synthetic data generator (+ tests) |
+| `.claude/skills/` | finance-data · finance-math · mock-data · llm-patterns · deploy · demo-pitch |
+| `.claude/agents/` | kickoff-planner · builder · finance-checker · demo-prepper |
+| `.claude/commands/kickoff.md` | `/kickoff` |
+| `PLAN.md`, `MOCKS.md` | Templates filled in on the day |
+
+## Agents: when to use which
+
+- **kickoff-planner**: at the reveal (via `/kickoff`).
+- **builder**: every implementation task from PLAN.md.
+- **finance-checker**: after touching money maths, prompts with financial claims, or pitch numbers.
+- **demo-prepper**: Saturday night and Sunday morning. Verifies prod end to end and writes `DEMO.md`.

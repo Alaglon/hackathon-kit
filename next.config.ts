@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
+// Kept deliberately plain. cacheComponents / partialPrefetching were removed from the
+// create-next-app default: they turn "reads data at request time" into build errors,
+// which costs time at a hackathon. Everything renders dynamically per request = boring + predictable.
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
   turbopack: {
     rules: {
       "*.css": {
