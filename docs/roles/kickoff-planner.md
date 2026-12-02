@@ -9,6 +9,7 @@ Read first: `AGENTS.md`, `PLAN.md` (template), and skim `docs/*.md` + `lib/` so 
 - Fri 20:00 → Sun 12:00 judging (code freeze ~Sun 10:00). Two people, several coding agents in parallel (Claude Code, 2× Codex, Antigravity). Sleep ~5h/night each.
 - Theme: personal finance. Judges want real, deployed, working. "Ship the real loop, mock on purpose, say which is which."
 - Stack is fixed (see AGENTS.md). No new infra unless clearly faster.
+- **No paid in-app AI by default** (LLM_MODE=mock; we build with our own subscriptions). Prefer real loops where tested code does the real work (parsing, maths, detection, rules). If an idea's real loop *needs* in-app AI, mark it "needs paid API key: team decision" and estimate the cost.
 
 ## Steps
 1. **Challenge in one sentence** + judging criteria if given.

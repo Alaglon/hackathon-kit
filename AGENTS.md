@@ -14,7 +14,7 @@ Production: **https://hackathon-kit-ten.vercel.app** · health: `/api/health` ·
 6. **Before stopping any task:** update `HANDOFF.md` (done / half-done / next / gotchas, newest on top) and your task's status in `PLAN.md`.
 7. **Stay in your area.** Don't edit files another task owns (see PLAN.md). Own branch or git worktree per task. Merge often. → docs/multi-agent.md
 8. **Contracts in `types/`** (Zod). Frontend + backend import them, types via `z.infer`, routes validate in + out. → docs/contracts.md
-9. **LLM output is always schema-validated** via `generateObject` (retry once, then typed fallback). The LLM never does arithmetic shown as fact. AI text shows `DISCLAIMER`. → docs/llm-patterns.md
+9. **No paid AI in the app by default.** Prefer features where tested code does the work. If a feature uses `generateObject`, it runs as labeled MOCK unless the team decided to pay for a key. Output is always schema-validated, the LLM never does arithmetic shown as fact, and AI text shows `DISCLAIMER`. → docs/llm-patterns.md
 10. **Money = integer minor units** (HUF forints, EUR cents), displayed via `formatMoney`. → docs/finance-data.md
 
 ## Stack
@@ -23,7 +23,7 @@ Production: **https://hackathon-kit-ten.vercel.app** · health: `/api/health` ·
 | App | Next.js 16 App Router + TypeScript, API routes = backend | one codebase, one deploy. ⚠ Next 16 differs from older versions: check `node_modules/next/dist/docs/` |
 | UI | shadcn/ui + Tailwind 4 (`components/ui/*`: button card input textarea label field table dialog tabs badge sonner skeleton chart separator) | add more: `npx shadcn@latest add <name>`. Forms = `field` + react-hook-form (`form` is deprecated) |
 | Contracts | Zod 4 in `types/` | one definition, both sides |
-| LLM | Anthropic `@anthropic-ai/sdk`, only via `lib/llm.ts` | model `ANTHROPIC_MODEL` (default `claude-opus-5-5`), `LLM_MODE=mock` for no-key dev |
+| In-app AI | **Off by default: `LLM_MODE=mock`** (locally and on Vercel). `lib/llm.ts` returns schema-valid output labeled `MOCK`, no key, no cost | We build with AI on our own subscriptions; a deployed app can't use subscriptions, only paid API keys. Real in-app AI only if the team decides a feature needs it (Anthropic key with a hard spend limit, `ANTHROPIC_MODEL=claude-haiku-5-5`) |
 | DB | Postgres: Neon if `DATABASE_URL`, else PGlite (local `.data/pglite`, in-memory on Vercel) | same SQL everywhere, zero local setup |
 | Workflows | `lib/workflow/runner.ts` + `workflow_steps` table + `/runs` | fingerprints, step keys, resume |
 | Host | Vercel | `npx vercel deploy --prod` |
@@ -32,7 +32,7 @@ Production: **https://hackathon-kit-ten.vercel.app** · health: `/api/health` ·
 ## Commands
 | | |
 |---|---|
-| `npm install && cp .env.example .env.local` | setup (add `ANTHROPIC_API_KEY`, or `LLM_MODE=mock`) |
+| `npm install && cp .env.example .env.local` | setup (no keys needed) |
 | `npm run dev` | http://localhost:3000 |
 | `npm test` | all tests (finance maths, CSV, categories, recurring, mocks, LLM retry, workflow resume) |
 | `npm run check` | typecheck + tests + production build. **Run before every merge** |

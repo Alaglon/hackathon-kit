@@ -11,10 +11,10 @@ Status: ✅ real · 🟡 mocked · ⛔ not built (out of scope)
 | _example: EUR→HUF rate_ | 🟡 | Fixed rate 1 € = 395 Ft (date) | Footnote under totals | `app/...` | MNB / ECB daily rate API, ~1 hour |
 | _example: AI explanation_ | ✅ | n/a: live Claude call, Zod-validated | Disclaimer + source badge | `lib/llm.ts` | n/a |
 
-## Kit-level mock switches (must be OFF/explained in the demo)
+## Kit-level mock switches (explain them in the demo)
 | Switch | Effect | How it's labeled |
 |---|---|---|
-| `LLM_MODE=mock` | every LLM call returns `mockFromSchema` data | `meta.source: "mock"` → `MOCK` badge; `/api/health` → `llmMode: "mock"` |
+| `LLM_MODE=mock` (**ON by default**, locally + Vercel: no paid AI) | every LLM call returns `mockFromSchema` data | `meta.source: "mock"` → `MOCK` badge; `/api/health` → `llmMode: "mock"` |
 | no `DATABASE_URL` on Vercel | PGlite in memory, data resets on cold start | `MOCK persistence` badge on /runs; `/api/health` → `dbMode: "pglite-memory"` |
 | `mockFromSchema` stub routes | frontend built before backend | `// MOCK:` comment + row here |
 

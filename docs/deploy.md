@@ -13,8 +13,8 @@ npx vercel env pull .env.local        # copies prod/dev env vars into .env.local
 ```bash
 npm run check                         # typecheck + tests + production build. Must pass.
 npx vercel deploy --prod              # → prints the production URL
-curl -s https://<prod-url>/api/health # anthropicKeySet: true, llmMode: live, dbMode: neon
-curl -s -X POST https://<prod-url>/api/ask -H 'content-type: application/json' -d '{"question":"Say hi in Hungarian"}'   # meta.source must be "llm"
+curl -s https://<prod-url>/api/health # llmMode: mock (default, no key) or live, dbMode: neon
+curl -s -X POST https://<prod-url>/api/ask -H 'content-type: application/json' -d '{"question":"Say hi in Hungarian"}'   # meta.source: "mock" by default, "llm" if in-app AI is on
 curl -s -X POST https://<prod-url>/api/workflows/demo -H 'content-type: application/json' -d '{"seed":1}'
 ```
 If the GitHub repo is connected in Vercel (Project → Settings → Git), every push to `main` deploys to prod and every branch gets a preview URL. Then "deploy" = `git push`.
@@ -54,7 +54,7 @@ Don't write files on Vercel: the filesystem is read-only except `/tmp`, which is
 ## Before the demo
 - [ ] `npm run check` green on `main`
 - [ ] Prod URL loads in a private window (no cached login, no localhost)
-- [ ] `/api/health`: `llmMode: live`, `dbMode: neon` (or MOCK persistence listed in MOCKS.md)
-- [ ] The real loop works end to end on prod, `meta.source` is `llm` (not fallback/mock)
+- [ ] `/api/health`: `llmMode` as decided, `dbMode: neon` (or MOCK persistence listed in MOCKS.md)
+- [ ] The real loop works end to end on prod. Any mocked AI is badged and on the real-vs-mock slide
 - [ ] Mock badges visible, MOCKS.md up to date
 - [ ] Previous good deployment noted for rollback

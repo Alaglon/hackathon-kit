@@ -14,6 +14,7 @@
 
 ### 2026-12-02 · KIT setup · Waleed + Claude Code
 - Done: kit built (contracts, generateObject w/ retry+fallback, workflow runner + /runs, shadcn, finance libs + tests, docs/, roles). Deployed: https://hackathon-kit-ten.vercel.app
-- Half-done: production needs `ANTHROPIC_API_KEY` (and Neon for persistent /runs). See docs/deploy.md.
+- Decision: no paid in-app AI. `LLM_MODE=mock` locally + on Vercel. We build with our own subscriptions.
+- Half-done: Neon not added yet (prod /runs is in-memory). See docs/deploy.md.
 - Next: Friday 18:45 → `/kickoff <challenge>` (or kickoff-planner role in any tool).
-- Gotchas: without a key, use `LLM_MODE=mock` locally. Local DB is PGlite in `.data/` (`rm -rf .data` resets it).
+- Gotchas: local DB is PGlite in `.data/` (`rm -rf .data` resets it).

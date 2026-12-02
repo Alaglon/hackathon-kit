@@ -1,5 +1,7 @@
 # llm-patterns
 
+> **Default: no in-app AI spend.** `LLM_MODE=mock` is set locally and on Vercel, so `generateObject` returns schema-valid output labeled `source: "mock"`. The team builds with AI on its own subscriptions. A deployed app can't use subscriptions, only paid API keys. Turning real in-app AI on is a team decision: set a hard spend limit in the Anthropic Console, add `ANTHROPIC_API_KEY`, remove `LLM_MODE`, and prefer `ANTHROPIC_MODEL=claude-haiku-5-5` (~$0.0004/call). Whatever is mocked goes on the real-vs-mock slide.
+
 Every LLM call goes through **`generateObject()` in `lib/llm.ts`**. Provider: Anthropic (`@anthropic-ai/sdk`). Model = `ANTHROPIC_MODEL` (default `claude-opus-5-5`). Key = `ANTHROPIC_API_KEY`, **server-side only** (API routes / server code, never `"use client"` files).
 There is no free-text helper on purpose: **every LLM output is a Zod schema in `types/`**.
 

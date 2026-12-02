@@ -22,7 +22,7 @@ What's inside:
 ```bash
 git clone https://github.com/Alaglon/hackathon-kit.git && cd hackathon-kit
 npm install                       # ~1 min
-cp .env.example .env.local        # add ANTHROPIC_API_KEY (or set LLM_MODE=mock if you don't have one yet)
+cp .env.example .env.local        # no keys needed (in-app AI is mocked by default: LLM_MODE=mock)
 npm run dev                       # http://localhost:3000 → "Ask Claude" · http://localhost:3000/runs → run the demo workflow
 npm test                          # everything green
 ```
@@ -53,7 +53,9 @@ You get `PLAN.md` (3 ideas, a pick, the real loop, tasks split by area with owne
 ## Deploying (first time on a machine)
 1. `npx vercel login` → `npx vercel link` (pick `hackathon-kit`) → `npx vercel env pull .env.local`
 2. `npm run check && npx vercel deploy --prod`
-3. `<prod-url>/api/health` should show `anthropicKeySet: true`, `llmMode: "live"`, `dbMode: "neon"`.
+3. `<prod-url>/api/health` should show `ok: true`, `llmMode: "mock"` (no paid AI by default), `dbMode: "neon"` once Neon is added.
+
+**AI costs:** you build with your own Claude Code / Codex / Antigravity subscriptions. The deployed app doesn't use a paid AI key by default. Features that would call an LLM return schema-valid output labeled MOCK. To turn real in-app AI on later, see the top of [docs/llm-patterns.md](docs/llm-patterns.md).
 
 New env var → `npx vercel env add NAME production` → redeploy. Database → Vercel → Storage → Neon. Broken → [docs/deploy.md](docs/deploy.md).
 
