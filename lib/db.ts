@@ -19,7 +19,9 @@ function pgliteDir() {
 let pglite: Promise<PGlite> | null = null;
 async function getPglite() {
   pglite ??= import("@electric-sql/pglite").then(async ({ PGlite }) => {
-    const db = new PGlite(pgliteDir());
+    const dir = pgliteDir();
+    if (!dir.startsWith("memory://")) (await import("node:fs")).mkdirSync(dir, { recursive: true }); // fresh clone: no .data/ yet
+    const db = new PGlite(dir);
     await db.waitReady;
     return db;
   });
