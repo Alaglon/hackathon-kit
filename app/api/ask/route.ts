@@ -1,23 +1,21 @@
-// page → POST /api/ask {question} → Claude → {answer}. The reference "real loop".
-import Anthropic from "@anthropic-ai/sdk";
-import { askClaude, DISCLAIMER, MODEL } from "@/lib/llm";
+// The reference "real loop": page → POST /api/ask → Claude (Zod-validated structured output) → page.
+// Input and output are validated against types/ask.ts by route().
+import { route } from "@/lib/api";
+import { DISCLAIMER, generateObject } from "@/lib/llm";
+import { AskLlmOutput, AskRequest, AskResponse } from "@/types/ask";
 
-export const maxDuration = 60; // seconds; Vercel's default can be too short for LLM calls
+export const maxDuration = 60; // seconds; LLM calls can exceed Vercel's default
 
-export async function POST(request: Request) {
-  const body = await request.json().catch(() => ({}));
-  const question = typeof body.question === "string" ? body.question.trim() : "";
-  if (!question) return Response.json({ error: "Send { question: string }" }, { status: 400 });
-  if (question.length > 4000) return Response.json({ error: "Question too long" }, { status: 400 });
-
-  try {
-    const answer = await askClaude(question);
-    return Response.json({ answer, model: MODEL, disclaimer: DISCLAIMER });
-  } catch (error) {
-    console.error("[/api/ask]", error);
-    let message = error instanceof Error ? error.message : "Unknown error";
-    if (error instanceof Anthropic.AuthenticationError) message = "Invalid ANTHROPIC_API_KEY";
-    else if (error instanceof Anthropic.RateLimitError) message = "Rate limited by Anthropic, retry in a few seconds";
-    return Response.json({ error: message }, { status: 500 });
-  }
-}
+export const POST = route(AskRequest, AskResponse, async ({ question }) => {
+  const { data, meta } = await generateObject({
+    schema: AskLlmOutput,
+    prompt: question,
+    fallback: {
+      answer: "Sorry, I couldn't produce a reliable answer right now. Please try again.",
+      keyPoints: [],
+      assumptions: [],
+      needsProfessional: false,
+    },
+  });
+  return { result: data, meta, disclaimer: DISCLAIMER };
+});

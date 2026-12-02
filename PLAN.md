@@ -1,9 +1,11 @@
 # PLAN.md
 
-> Template. `/kickoff <challenge text>` fills this in on Friday at ~18:45.
+> Template. At the reveal (~18:45 Fri) run `/kickoff <challenge text>` in Claude Code, or tell any agent:
+> "Act as docs/roles/kickoff-planner.md with this challenge: …". It fills this file in.
+> **Every agent updates only its own task row's Status** (and adds rows under "Discovered tasks").
 
 ## 1. Challenge in one sentence
-_…_
+_…_ · Judging criteria: _…_
 
 ## 2. Three ideas
 | | Idea A | Idea B | Idea C |
@@ -23,15 +25,31 @@ _…_ **Not building:** _…_
 - **Input:**
 - **Steps (REAL):**
 - **Output on screen:**
+- **Runs through the workflow runner?** yes/no (which steps)
 - **Done test** (a judge can verify on the prod URL):
 
-## 5. Mocks
-→ seeded into MOCKS.md
+## 5. Contracts (first schemas)
+| File | Schemas | Owner |
+|---|---|---|
+| `types/<feature>.ts` | `XRequest`, `XResponse`, `XLlmOutput` | |
 
-## 6. Hour-by-hour
-| Time | Person A | Person B | Checkpoint |
+## 6. Tasks
+Status: `todo` · `doing` · `blocked` · `half-done` · `done`. Areas must not overlap in files.
+| ID | Task | Area | Owner (person + tool) | Files owned | Depends on | Size | Status |
+|---|---|---|---|---|---|---|---|
+| T1 | Contracts for the real loop + stub routes (mockFromSchema) | contracts | A + Claude Code | `types/<feature>.ts`, `app/api/<feature>/*` (stub) | – | 0.5h | todo |
+| T2 | | ui | B + Codex#1 | | T1 | | todo |
+| T3 | | api | A + Codex#2 | | T1 | | todo |
+| T4 | | ai | B + Antigravity | | T1 | | todo |
+
+### Discovered tasks
+| ID | Task | Area | Owner | Files | Status |
+|---|---|---|---|---|---|
+
+## 7. Hour-by-hour
+| Time | Person A (+ agents) | Person B (+ agents) | Checkpoint |
 |---|---|---|---|
-| Fri 20:00–22:00 | | | Ugly real loop deployed to prod |
+| Fri 20:00–22:00 | | | Contracts merged · ugly real loop deployed to prod |
 | Fri 22:00–02:00 | | | |
 | Sat 02:00–08:00 | sleep (stagger?) | | |
 | Sat 08:00–12:00 | | | **12:00: real loop works on prod, else cut scope** |
@@ -42,10 +60,7 @@ _…_ **Not building:** _…_
 | Sun 08:00–10:00 | | | DEMO.md, rehearse ×3, backup recording |
 | Sun 10:00–12:00 | buffer + judging | | |
 
-## 7. Cut list (drop in this order)
-1.
-
-## 8. First 3 tasks
+## 8. Cut list (drop in this order)
 1.
 
 ## Challenge (verbatim)

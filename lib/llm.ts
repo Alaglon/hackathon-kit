@@ -1,77 +1,110 @@
-// The ONE place we talk to Claude. Every feature calls askClaude() (plain text)
-// or copies the patterns in .claude/skills/llm-patterns/SKILL.md (JSON / tools).
+// The ONE place we talk to an LLM. Every call returns data validated against a Zod schema from /types.
+//
+//   const r = await generateObject({ schema: AskLlmOutput, prompt, fallback: {...} });
+//   r.data is always schema-valid. r.meta.source tells you: "llm" | "fallback" | "mock".
+//
+// Flow: structured output (JSON schema) → JSON.parse → schema.safeParse
+//       → on failure: retry ONCE, feeding the validation error back → still bad: return the typed fallback.
+// Unvalidated model output never leaves this file.
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import type { z } from "zod";
+import { z } from "zod";
+import type { LlmMeta } from "@/types/api";
+import { mockFromSchema } from "@/lib/mock/fromSchema";
 
 export const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
+
+// ⚠ MOCK switch: LLM_MODE=mock returns schema-valid fake data (no key, no cost). Labeled source: "mock".
+export const LLM_MOCKED = process.env.LLM_MODE === "mock";
 
 // Shown under every AI answer in the UI. Judges notice this; keep it.
 export const DISCLAIMER =
   "AI-generated, for information only. Not financial advice. Check numbers before acting on them.";
 
-// Guardrail: explain, don't advise. Reused by every finance-flavoured prompt.
+// Guardrail: explain, don't advise. Reuse (append to it, don't replace it).
 export const FINANCE_SYSTEM_PROMPT = `You are a helpful personal-finance assistant inside a hackathon demo app.
 Rules:
 - Explain options, trade-offs and the maths. Do NOT tell the user what they personally should buy, sell or invest in.
-- Never promise returns. Say "historically" or "assuming X%" and state the assumption.
-- If numbers are given, show the calculation briefly. If you are unsure, say so.
+- Never promise returns. Say "historically" or "assuming X%" and list the assumption.
+- Use only numbers you are given. If you must assume one, list it in the assumptions field.
+- If something needs a licensed adviser (tax filing, specific investments, legal debt issues), say so.
 - Amounts are usually HUF (Hungarian forint, no decimals) or EUR. Format HUF like "125 000 Ft".
-- Keep answers short: max ~150 words unless asked for more.`;
+- Be brief.`;
 
-// Lazy so a missing key fails at call time with a clear message, not at build time.
 let client: Anthropic | null = null;
 export function getClient() {
   if (!process.env.ANTHROPIC_API_KEY) {
-    throw new Error("ANTHROPIC_API_KEY is not set. Copy .env.example to .env.local (or add it in Vercel).");
+    throw new Error("ANTHROPIC_API_KEY is not set. Add it to .env.local / Vercel, or set LLM_MODE=mock.");
   }
   client ??= new Anthropic();
   return client;
 }
 
-export async function askClaude(userMessage: string, system: string = FINANCE_SYSTEM_PROMPT): Promise<string> {
-  const response = await getClient().beta.messages.create({
-    model: MODEL,
-    max_tokens: 4000,
-    system,
-    // "low" effort = fast answers for a live demo. Raise to "medium"/"high" for harder reasoning.
-    output_config: { effort: "low" },
-    // If Claude's safety filter wrongly declines, Anthropic retries on a fallback model automatically.
-    // (Haiku has no server-side fallback, so we only send it for Opus/Sonnet.)
-    ...(MODEL.includes("haiku")
-      ? {}
-      : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
-    messages: [{ role: "user", content: userMessage }],
-  });
+export type LlmResult<T> = { data: T; meta: LlmMeta };
 
-  if (response.stop_reason === "refusal") {
-    return "The model declined to answer this one. Try rephrasing the question.";
+export async function generateObject<T extends z.ZodType>(opts: {
+  schema: T;
+  prompt: string;
+  fallback: z.infer<T>; // returned (validated) if the model fails twice; make it honest, e.g. "Couldn't analyse right now"
+  system?: string;
+  headers?: Record<string, string>; // e.g. workflow ctx.headers (x-run-fingerprint, x-step-key), sent + logged
+  maxTokens?: number;
+}): Promise<LlmResult<z.infer<T>>> {
+  const { schema } = opts;
+  if (LLM_MOCKED) {
+    return { data: mockFromSchema(schema), meta: { model: "mock", attempts: 0, source: "mock" } };
   }
-  return response.content
-    .map((block) => (block.type === "text" ? block.text : ""))
-    .join("")
-    .trim();
-}
 
-/**
- * Structured output: Claude's reply is forced to match the Zod schema and comes back as a typed object.
- *   const Cat = z.object({ category: z.string(), confidence: z.enum(["low", "medium", "high"]) });
- *   const result = await askClaudeJson("Categorize: WOLT BUDAPEST -6500 Ft", Cat);
- * Throws if the model refuses or the output can't be parsed; catch it and show a friendly error.
- */
-export async function askClaudeJson<T extends z.ZodType>(
-  userMessage: string,
-  schema: T,
-  system: string = FINANCE_SYSTEM_PROMPT,
-): Promise<z.infer<T>> {
-  const response = await getClient().messages.parse({
-    model: MODEL,
-    max_tokens: 8000,
-    system,
-    output_config: { effort: "low", format: zodOutputFormat(schema) },
-    messages: [{ role: "user", content: userMessage }],
-  });
-  if (response.stop_reason === "refusal") throw new Error("Model declined this request");
-  if (response.parsed_output == null) throw new Error("Model output did not match the schema");
-  return response.parsed_output as z.infer<T>;
+  const fallback = (error: string, attempts: number): LlmResult<z.infer<T>> => {
+    console.error("[llm] fallback:", error, opts.headers ?? "");
+    return { data: schema.parse(opts.fallback), meta: { model: MODEL, attempts, source: "fallback", error } };
+  };
+
+  const messages: Anthropic.MessageParam[] = [{ role: "user", content: opts.prompt }];
+  let lastError = "";
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let response: Anthropic.Message;
+    try {
+      response = await getClient().messages.create(
+        {
+          model: MODEL,
+          max_tokens: opts.maxTokens ?? 8000,
+          system: opts.system ?? FINANCE_SYSTEM_PROMPT,
+          output_config: { effort: "low", format: zodOutputFormat(schema) }, // low effort = fast demo answers
+          messages,
+        },
+        { headers: opts.headers },
+      );
+    } catch (error) {
+      let msg = error instanceof Error ? error.message : String(error);
+      if (error instanceof Anthropic.AuthenticationError) msg = "Invalid ANTHROPIC_API_KEY";
+      else if (error instanceof Anthropic.RateLimitError) msg = "Rate limited by Anthropic";
+      return fallback(msg, attempt); // API/network errors: SDK already retried; don't burn another call
+    }
+    if (response.stop_reason === "refusal") return fallback("Model declined this request", attempt);
+
+    const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    let json: unknown = undefined;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      lastError = "Response was not valid JSON";
+    }
+    if (json !== undefined) {
+      const parsed = schema.safeParse(json);
+      if (parsed.success) {
+        console.log("[llm] ok", { attempt, model: MODEL, ...opts.headers });
+        return { data: parsed.data, meta: { model: MODEL, attempts: attempt, source: "llm" } };
+      }
+      lastError = z.prettifyError(parsed.error);
+    }
+
+    console.warn(`[llm] attempt ${attempt} failed validation:`, lastError);
+    // Feed the error back. Pass the assistant content back unchanged (thinking blocks included).
+    messages.push(
+      { role: "assistant", content: response.content as Anthropic.ContentBlockParam[] },
+      { role: "user", content: `Your JSON failed validation:\n${lastError}\nReturn the corrected JSON only.` },
+    );
+  }
+  return fallback(`Invalid output after retry: ${lastError}`, 2);
 }

@@ -1,14 +1,19 @@
 # Hackathon Kit: AI Builders Hackathon Budapest (personal finance)
 
-A prep repo that gets us from **challenge text → deployed working demo** as fast as possible.
-There are **no product features here**, only:
+A prep repo that gets any coding agent (Claude Code, Codex, Antigravity) from **challenge text → deployed working demo** fast.
+**No product features here**, only tooling, scaffolding, contracts and domain knowledge.
 
-- a deployed **starter shell** (Next.js + Tailwind + Claude, one working LLM call end to end)
-- tested **finance helpers**: bank CSV parsing, categorization, subscription detection, HUF/EUR money handling, savings/loan/APR maths
-- a **mock data generator** for realistic Hungarian users and transactions (always labeled mock)
-- Claude Code **skills, agents and a `/kickoff` command** that turn the challenge into a plan and the plan into code
+- **Live:** https://hackathon-kit-ten.vercel.app (`/api/health`, `/runs`)
+- **Rules, stack, repo map:** [AGENTS.md](AGENTS.md) (every agent reads it; `CLAUDE.md` just imports it)
 
-Rules we work by are in [CLAUDE.md](CLAUDE.md). Live: **https://hackathon-kit-ten.vercel.app**
+What's inside:
+- Next.js 16 + shadcn/ui + Tailwind starter, deployed on Vercel
+- **Zod contracts** in `types/`: routes validate input + output, frontend validates responses, `mockFromSchema` for stubs
+- **LLM calls** with structured output → validation → one retry with the error → typed fallback (`lib/llm.ts`)
+- **Workflow runner** with fingerprints, step keys, resume-from-failure, and a `/runs` observability page
+- Tested **finance helpers**: HUF/EUR money, bank CSV parsing, categorization, subscription detection, savings/loan/APR maths
+- **Mock data**: realistic Hungarian users and transactions, always labeled
+- **Docs + roles** in `docs/` (tool-neutral), Claude skills/agents/`/kickoff` as thin wrappers
 
 ---
 
@@ -16,59 +21,41 @@ Rules we work by are in [CLAUDE.md](CLAUDE.md). Live: **https://hackathon-kit-te
 
 ```bash
 git clone https://github.com/Alaglon/hackathon-kit.git && cd hackathon-kit
-npm install                      # ~1 min
-cp .env.example .env.local       # then paste ANTHROPIC_API_KEY into .env.local
-npm run dev                      # http://localhost:3000 → click "Ask Claude" → you get an answer
-npm test                         # finance + mock tests should all pass
+npm install                       # ~1 min
+cp .env.example .env.local        # add ANTHROPIC_API_KEY (or set LLM_MODE=mock if you don't have one yet)
+npm run dev                       # http://localhost:3000 → "Ask Claude" · http://localhost:3000/runs → run the demo workflow
+npm test                          # everything green
 ```
+No database setup: locally it's PGlite (real Postgres in WASM) in `.data/`.
 
-Then at the reveal (18:45):
+At the reveal (18:45):
+- **Claude Code:** `/kickoff <paste the full challenge text>`
+- **Codex / Antigravity:** "Act as docs/roles/kickoff-planner.md with this challenge: <text>"
 
-```text
-claude
-> /kickoff <paste the full challenge text>
-```
+You get `PLAN.md` (3 ideas, a pick, the real loop, tasks split by area with owner + tool, hour-by-hour plan), the first Zod schemas in `types/`, and seeded `MOCKS.md`. Then each agent gets: *"Follow docs/roles/builder.md. Your task: T2 in PLAN.md."* Deploy the ugly real loop by ~22:00.
 
-You get `PLAN.md` with 3 scoped ideas, a pick, the "real loop", a mocks list and an hour-by-hour plan. Confirm the pick, then work task by task (Claude uses the `builder` agent). Deploy the ugly real loop by ~22:00.
+## Working with several agents
+- One branch or **git worktree** per task (`git worktree add ../kit-T3 -b T3-slug`), merge to main often, `npm run check` before merging.
+- Before stopping, every agent updates **HANDOFF.md** (newest on top) and its row in **PLAN.md**.
+- Stay in your task's files. Contract changes go through the `types/` owner.
+- Tool setup (Codex, Antigravity): [docs/multi-agent.md](docs/multi-agent.md).
 
 ## Commands
-
-| Command | What it does |
+| Command | |
 |---|---|
-| `npm run dev` | Local dev server |
-| `npm test` | All tests (Vitest) |
-| `npm run mock` | Generate mock users and transactions → `mock-data/MOCK-*.json/csv` |
-| `npm run check` | Typecheck + tests + production build. Run before every deploy |
-| `npx vercel deploy --prod` | Deploy to production |
+| `npm run dev` | local dev server |
+| `npm test` | all tests (Vitest) |
+| `npm run check` | typecheck + tests + build. Run before every merge/deploy |
+| `npm run mock` | mock users/transactions → `mock-data/` |
+| `npm run demo:resume` | kill -9 a workflow mid-step, rerun, watch it resume |
+| `npx vercel deploy --prod` | deploy |
 
 ## Deploying (first time on a machine)
+1. `npx vercel login` → `npx vercel link` (pick `hackathon-kit`) → `npx vercel env pull .env.local`
+2. `npm run check && npx vercel deploy --prod`
+3. `<prod-url>/api/health` should show `anthropicKeySet: true`, `llmMode: "live"`, `dbMode: "neon"`.
 
-1. `npx vercel login`
-2. `npx vercel link` → choose the existing `hackathon-kit` project
-3. `npx vercel env pull .env.local` → gets the API key and other env vars from Vercel, so you don't need to paste them
-4. `npm run check && npx vercel deploy --prod`
-5. Open `<prod-url>/api/health`. It should show `"anthropicKeySet": true`.
+New env var → `npx vercel env add NAME production` → redeploy. Database → Vercel → Storage → Neon. Broken → [docs/deploy.md](docs/deploy.md).
 
-New env var? `npx vercel env add NAME production`, then **redeploy** (env changes only apply to new deploys).
-Need a database? Vercel → project → Storage → Neon → then `npx vercel env pull .env.local`.
-Something broken? See [.claude/skills/deploy/SKILL.md](.claude/skills/deploy/SKILL.md) for the "when it breaks" checklist and rollback.
-
-## What's where
-
-| Path | |
-|---|---|
-| `app/` | Starter page + API routes (`/api/ask` = LLM call, `/api/health` = deploy check) |
-| `lib/llm.ts` | `askClaude`, `askClaudeJson` (structured output), guardrail system prompt, disclaimer |
-| `lib/finance/` | money, CSV, categorize, recurring, math (+ tests) |
-| `lib/mock/` | synthetic data generator (+ tests) |
-| `.claude/skills/` | finance-data · finance-math · mock-data · llm-patterns · deploy · demo-pitch |
-| `.claude/agents/` | kickoff-planner · builder · finance-checker · demo-prepper |
-| `.claude/commands/kickoff.md` | `/kickoff` |
-| `PLAN.md`, `MOCKS.md` | Templates filled in on the day |
-
-## Agents: when to use which
-
-- **kickoff-planner**: at the reveal (via `/kickoff`).
-- **builder**: every implementation task from PLAN.md.
-- **finance-checker**: after touching money maths, prompts with financial claims, or pitch numbers.
-- **demo-prepper**: Saturday night and Sunday morning. Verifies prod end to end and writes `DEMO.md`.
+## Where things are
+See the repo map in [AGENTS.md](AGENTS.md). Knowledge: [docs/](docs/). Roles: [docs/roles/](docs/roles/).
